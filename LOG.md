@@ -31,3 +31,51 @@
 - What exactly should the figure plot: the estimate for a single measurement equal to the true speed (m = v), or the mean estimate over the measurement distribution p(m | v)? Do the two coincide, especially near 0?
 - Is sensory noise that is constant in linear speed consistent with what is known about speed discrimination (Weber's law)? What did Stocker & Simoncelli (2006) assume?
 - Still open from 21 September: prior shape (Gaussian vs power law), grid vs analytical posterior, overshoot at very slow speeds (probably linked to the first question), which tests would actually convince me.
+
+## 2026-12-10
+
+**Status:** The December 7 implementation milestone was not met. The December 10 fallback date has now been reached, and the observer does not yet have a passing test suite. I am therefore applying the fallback rule defined on November 24 rather than rushing to meet the December 12 target. Before setting a new deadline, I need to understand why the original schedule did not hold.
+
+**Q1 — What should the perceived speed figure represent?**
+
+The input to the Bayesian estimator is the internal measurement *m*, not the true stimulus speed *v*. In an experiment, I control the physical speed, but the internal measurement varies from one trial to another and cannot be observed directly.
+
+If a participant is presented with the same stimulus several times, the quantity I can measure is their average response. Assuming unbiased response noise, this corresponds to E[v̂(m) | v] in the model, rather than v̂(v).
+
+The two quantities coincide when the estimator is affine and the sensory measurement is unbiased. This is the case with a Gaussian prior and a Gaussian likelihood on ℝ. However, this model allows negative estimates. While negative values would make sense for signed velocity, they do not make sense when estimating speed magnitude alone. Negative internal measurements are not necessarily a problem, provided that the resulting perceptual estimates are physically meaningful.
+
+With a half-Gaussian prior, the posterior mean approaches zero for very negative measurements and approaches the linear Gaussian estimator for large positive measurements. The function appears convex. If strict convexity holds, Jensen's inequality implies that E[v̂(m) | v] > v̂(v) whenever sensory noise is non-zero. I still need to establish this analytically.
+
+**Decision:** The figure will plot E[v̂(m,c) | v,c] against true stimulus speed, where *c* denotes contrast. Contrast is introduced through the sensory standard deviation σ_sensory(c), which is assumed to increase as contrast decreases. Averaging over the measurement distribution makes more sense than evaluating the estimator at m = v, since it is closer to what I would actually measure in an experiment.
+
+**Overshoot at very low speeds**
+
+One aspect of the model that still bothers me is the predicted overestimation of very slow stimuli.
+
+This seems to result from the combination of a non-negative speed distribution, Gaussian sensory noise and the choice of the posterior mean as the estimator. At v = 0, the posterior mean is always positive, so the expected estimate must also be positive.
+
+However, I need to distinguish two phenomena:
+
+- An overestimation of the true stimulus speed.
+- A higher perceived speed at low contrast than at high contrast.
+
+Jensen's inequality does not establish the second phenomenon.
+
+I came across Thompson, Brooks & Hammett (2006), who report that reducing contrast can increase perceived speed under certain stimulus conditions. I still need to read the full article and check the range of speeds and spatial frequencies used in their experiment.
+
+Their speed matching task also raises a methodological question: a relative difference in perceived speed between two stimuli does not necessarily tell me whether either stimulus is perceived accurately in absolute terms.
+
+For now, I believe in the mathematical validity of the overshoot under the assumptions of the model, but not yet in its psychophysical validity. I do not want to change the model simply to remove an unexpected result before understanding what produces it.
+
+**Remaining questions:**
+
+- Can I demonstrate the strict convexity of the posterior mean?
+- Is constant Gaussian sensory noise in linear speed consistent with Weber's law?
+- How did Stocker & Simoncelli (2006) model sensory uncertainty?
+- Does the overshoot persist if I use the MAP estimator instead of the posterior mean?
+- Do the experimental conditions in Thompson et al. (2006) overlap with the range in which my model predicts an overshoot or a reversal of the contrast effect?
+- Which behavioural tests would allow me to distinguish an implementation error from a limitation of the model itself?
+
+**Next steps:** Read Thompson et al. (2006), work through the convexity derivation, and address Q2 on sensory noise before starting the implementation. Review the initial time budget before setting a new deadline for Phase 1.
+
+**Reference:** Thompson, P., Brooks, K., & Hammett, S. T. (2006). Speed can go up as well as down at low contrast: Implications for models of motion perception. *Vision Research*, 46(6–7), 782–786.
