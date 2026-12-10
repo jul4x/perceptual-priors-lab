@@ -1,3 +1,4 @@
+
 # Research log
 
 ## 2026-09-21
@@ -7,9 +8,9 @@
 **Goal for this week:** A working Bayesian observer for a speed estimation task, with tests that check its behaviour (estimates biased toward slow speeds, bias growing with sensory noise) and a figure of perceived vs true speed at high and low contrast.
 
 **Open questions:**
-- Which prior shape? Gaussian is easy to reason about, but empirical estimates look closer to a power law, which is harder to handle near 0.
+- Which prior shape? Gaussian is easy to reason about, but empirical estimates look closer to a power law, which is harder to handle near zero.
 - Grid-based posterior or analytical solution? A grid is more flexible if the prior changes later; an analytical form is easier to fit.
-- With a prior truncated at 0, the posterior mean may overshoot the true speed at very slow speeds. Is that a real prediction or an artefact of the model?
+- With a prior truncated at zero, the posterior mean may overshoot the true speed at very slow speeds. Is that a real prediction or an artefact of the model?
 - What tests would actually convince me the observer behaves correctly?
 
 ## 2026-11-24
@@ -28,7 +29,7 @@
 **Fallback:** If the observer isn't passing its tests by 10 December, I'll document where it stands and revise the plan rather than rush the remaining steps.
 
 **Pending design questions:**
-- What exactly should the figure plot: the estimate for a single measurement equal to the true speed (m = v), or the mean estimate over the measurement distribution p(m | v)? Do the two coincide, especially near 0?
+- What exactly should the figure plot: the estimate for a single measurement equal to the true speed ($m=v$), or the mean estimate over the measurement distribution $p(m\mid v)$? Do the two coincide, especially near zero?
 - Is sensory noise that is constant in linear speed consistent with what is known about speed discrimination (Weber's law)? What did Stocker & Simoncelli (2006) assume?
 - Still open from 21 September: prior shape (Gaussian vs power law), grid vs analytical posterior, overshoot at very slow speeds (probably linked to the first question), which tests would actually convince me.
 
@@ -38,21 +39,33 @@
 
 **Q1 — What should the perceived speed figure represent?**
 
-The input to the Bayesian estimator is the internal measurement *m*, not the true stimulus speed *v*. In an experiment, I control the physical speed, but the internal measurement varies from one trial to another and cannot be observed directly.
+The input to the Bayesian estimator is the internal measurement $m$, not the true stimulus speed $v$. In an experiment, I control the physical speed, but the internal measurement varies from one trial to another and cannot be observed directly.
 
-If a participant is presented with the same stimulus several times, the quantity I can measure is their average response. Assuming unbiased response noise, this corresponds to E[v̂(m) | v] in the model, rather than v̂(v).
+If a participant is presented with the same stimulus several times, the quantity I can measure is their average response. Assuming unbiased response noise, this corresponds to $\mathbb{E}[\hat{v}(m)\mid v]$ in the model, rather than $\hat{v}(v)$.
 
-The two quantities coincide when the estimator is affine and the sensory measurement is unbiased. This is the case with a Gaussian prior and a Gaussian likelihood on ℝ. However, this model allows negative estimates. While negative values would make sense for signed velocity, they do not make sense when estimating speed magnitude alone. Negative internal measurements are not necessarily a problem, provided that the resulting perceptual estimates are physically meaningful.
+The two quantities coincide when the estimator is affine and the sensory measurement is unbiased. This is the case with a Gaussian prior and a Gaussian likelihood on $\mathbb{R}$. However, this model allows negative estimates. While negative values would make sense for signed velocity, they do not make sense when estimating speed magnitude alone. Negative internal measurements are not necessarily a problem, provided that the resulting perceptual estimates are physically meaningful.
 
-With a half-Gaussian prior, the posterior mean approaches zero for very negative measurements and approaches the linear Gaussian estimator for large positive measurements. The function appears convex. If strict convexity holds, Jensen's inequality implies that E[v̂(m) | v] > v̂(v) whenever sensory noise is non-zero. I still need to establish this analytically.
+With a half-Gaussian prior, the posterior mean approaches zero for very negative measurements and approaches the linear Gaussian estimator for large positive measurements. The function appears convex. If strict convexity holds, Jensen's inequality implies that
 
-**Decision:** The figure will plot E[v̂(m,c) | v,c] against true stimulus speed, where *c* denotes contrast. Contrast is introduced through the sensory standard deviation σ_sensory(c), which is assumed to increase as contrast decreases. Averaging over the measurement distribution makes more sense than evaluating the estimator at m = v, since it is closer to what I would actually measure in an experiment.
+$$
+\mathbb{E}[\hat{v}(m)\mid v] > \hat{v}(v)
+$$
+
+whenever sensory noise is non-zero. I still need to establish this analytically.
+
+**Decision:** The figure will plot
+
+$$
+\bar{v}(v,c)=\mathbb{E}[\hat{v}(m,c)\mid v,c]
+$$
+
+against true stimulus speed $v$, where $c$ denotes contrast. Contrast is introduced through the sensory standard deviation $\sigma_{\mathrm{sensory}}(c)$, which is assumed to increase as contrast decreases. Averaging over the measurement distribution makes more sense than evaluating the estimator at $m=v$, since it is closer to what I would actually measure in an experiment.
 
 **Overshoot at very low speeds**
 
 One aspect of the model that still bothers me is the predicted overestimation of very slow stimuli.
 
-This seems to result from the combination of a non-negative speed distribution, Gaussian sensory noise and the choice of the posterior mean as the estimator. At v = 0, the posterior mean is always positive, so the expected estimate must also be positive.
+This seems to result from the combination of a non-negative speed distribution, Gaussian sensory noise and the choice of the posterior mean as the estimator. At $v=0$, the posterior mean is always positive, so the expected estimate must also be positive.
 
 However, I need to distinguish two phenomena:
 
