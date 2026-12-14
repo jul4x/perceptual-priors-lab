@@ -206,3 +206,166 @@ Future debugging episodes should preserve the faulty expression, the observed ou
 8. Return to Q2 concerning sensory noise before implementing the likelihood.
 
 **Status:** Phase 1 is in progress. The prior has been implemented and partially validated. The likelihood and Bayesian observer have not yet been implemented.
+
+## 2026-12-14 — Consolidation et validation numérique du prior demi-gaussien
+
+### Objectif de la séance
+
+Consolider l'implémentation du prior demi-gaussien avant de poursuivre le développement de l'observateur bayésien. L'objectif est de vérifier la conformité de l'implémentation à sa définition mathématique, et non de démontrer sa validité empirique en tant que modèle de la perception humaine.
+
+### Extension de la suite de tests
+
+La suite initiale de trois tests a progressivement été étendue afin de vérifier :
+
+- La nullité de la densité pour les vitesses négatives.
+- La non-négativité de la densité.
+- La normalisation pour six valeurs de `sigma_prior` : 0.1, 0.7, 1.0, 2.0, 3.7 et 10.0 deg/s.
+- Le rejet des paramètres invalides.
+- La cohérence entre les entrées scalaires et vectorielles.
+- La présence d'un maximum en zéro.
+- La décroissance de la densité sur le domaine positif.
+- La conformité numérique avec `scipy.stats.halfnorm.pdf`.
+
+### Difficulté numérique : nombres subnormaux
+
+La comparaison avec SciPy a initialement produit un échec pour `sigma_prior = 0.7`.
+
+Trois différences ont été observées dans les queues de distribution, pour des densités extrêmement proches de zéro. La différence absolue maximale était d'environ 4.94 × 10⁻³²⁴, correspondant au plus petit nombre subnormal positif représentable en float64.
+
+Les tolérances suivantes ont été retenues :
+
+```python
+np.testing.assert_allclose(
+    result,
+    expected,
+    rtol=1e-7,
+    atol=np.finfo(float).tiny
+)
+```
+
+Cette décision permet de tenir compte des limitations de la représentation numérique dans le domaine des très faibles densités, tout en conservant une comparaison relative stricte pour les densités ordinaires.
+
+Après cette correction, les 21 tests passaient.
+
+### Mutation testing manuel
+
+Deux erreurs candidates, susceptibles d'expliquer les résultats erronés observés lors de la séance du 13 décembre, ont été introduites volontairement et séparément.
+
+Expression correcte :
+
+```python
+exponential = np.exp(-v**2 / (2 * sigma_prior**2))
+```
+
+**Mutation 1 — Omission du carré de sigma :**
+
+```python
+exponential = np.exp(-v**2 / (2 * sigma_prior))
+```
+
+L'intégrale théorique de la fonction mutée est égale à 1/√σ.
+
+**Mutation 2 — Omission du facteur 2 :**
+
+```python
+exponential = np.exp(-v**2 / (sigma_prior**2))
+```
+
+L'intégrale théorique de la fonction mutée est égale à 1/√2, indépendamment de sigma.
+
+| Implémentation | Tests réussis | Tests échoués |
+|---|---:|---:|
+| Correcte | 21 | 0 |
+| Mutation 1 | 11 | 10 |
+| Mutation 2 | 9 | 12 |
+| Correcte restaurée | 21 | 0 |
+
+Les résultats numériques correspondent aux prédictions analytiques.
+
+La première mutation n'est pas détectable pour σ = 1, puisque les expressions correcte et erronée coïncident pour cette valeur. Les deux mutations produisent également des résultats identiques pour σ = 2, ce qui empêche d'identifier rétrospectivement avec certitude l'erreur initiale.
+
+Ces résultats illustrent l'intérêt de la paramétrisation des tests. Ils établissent la capacité de la suite à détecter les deux mutations étudiées, mais ne garantissent pas l'absence d'autres erreurs.
+
+### Identification et correction des cas limites
+
+Une analyse complémentaire de l'implémentation et de la couverture des tests a permis d'identifier plusieurs limitations :
+
+- Les vitesses NaN étaient silencieusement converties en densités nulles.
+- Les paramètres sigma NaN ou positivement infinis n'étaient pas rejetés.
+- La grille de comparaison avec SciPy ne contenait pas exactement v = 0.
+- Les tests des vitesses non finies ne couvraient initialement que des entrées scalaires.
+
+Les corrections suivantes ont été apportées :
+
+- Rejet explicite des valeurs non finies de `sigma_prior`.
+- Rejet explicite des vitesses non finies.
+- Inclusion de v = 0 dans la grille de comparaison avec SciPy.
+- Actualisation de la docstring.
+
+Le rejet des vitesses infinies constitue un choix de conception destiné à détecter des entrées invalides provenant de calculs en amont, bien que la densité tende mathématiquement vers zéro aux extrémités infinies.
+
+Une mutation supplémentaire consistant à remplacer `np.all(np.isfinite(v))` par `np.any(np.isfinite(v))` a révélé une insuffisance dans la couverture des tests : les 27 cas de test alors disponibles passaient malgré cette modification.
+
+En effet, les deux expressions sont équivalentes pour une entrée scalaire, mais divergent lorsqu'un tableau contient simultanément des valeurs finies et non finies.
+
+Trois cas supplémentaires ont donc été introduits :
+
+```python
+[1.0, np.nan]
+[1.0, np.inf]
+[1.0, -np.inf]
+```
+
+La suite finale comprend 30 cas de test.
+
+### Visualisation du prior
+
+Création de `scripts/plot_prior.py`, permettant de visualiser le prior demi-gaussien pour quatre valeurs illustratives de sigma : 1, 2, 4 et 8 deg/s, sur un intervalle de vitesses compris entre 0 et 20 deg/s.
+
+Les figures sont exportées aux formats PDF vectoriel et PNG à 300 dpi.
+
+- `figures/half_gaussian_prior.pdf`
+- `figures/half_gaussian_prior.png`
+
+Les valeurs retenues sont illustratives et ne résultent pas d'une estimation sur des données comportementales.
+
+Cette visualisation permet d'examiner l'influence du paramètre d'échelle sur la concentration de la distribution autour des faibles vitesses.
+
+### Reproductibilité et organisation du repository
+
+- Configuration de `pyproject.toml`.
+- Rédaction du README.
+- Conservation de l'environnement Conda spécifique à macOS ARM.
+- Création d'un fichier `environment-portable.yml` pour faciliter la reproduction sur d'autres plateformes.
+- Configuration des chemins d'importation et de découverte des tests pour permettre leur exécution depuis la racine du repository.
+
+### Limites actuelles
+
+La validation concerne une distribution demi-gaussienne définie dans un espace de vitesse linéaire et vérifiée numériquement pour six valeurs de sigma comprises entre 0.1 et 10 deg/s, en float64.
+
+La robustesse numérique pour des valeurs extrêmes de sigma n'a pas été établie.
+
+Cette validation ne constitue pas une validation psychophysique du prior.
+
+La distinction entre une demi-gaussienne portant sur une vitesse unidimensionnelle et une distribution de Rayleigh issue de la norme d'une vélocité gaussienne bidimensionnelle devra être examinée au regard des modèles proposés dans la littérature.
+
+Par ailleurs, le choix de l'espace de représentation sensorielle pourrait nécessiter une transformation de la densité a priori.
+
+### Prochaines étapes
+
+1. Vérifier la spécification du prior dans Weiss, Simoncelli & Adelson (2002).
+2. Examiner les méthodes de Stocker & Simoncelli (2006).
+3. Répondre à la Q2 : dans quel espace représenter le bruit sensoriel ?
+   - Espace de vitesse linéaire.
+   - Espace logarithmique ou autre espace transformé.
+   - Relation avec la loi de Weber.
+   - Dépendance du bruit sensoriel à la vitesse et au contraste.
+4. Examiner les conséquences d'un changement de variable sur la représentation du prior, notamment la nécessité éventuelle d'un jacobien.
+5. Formaliser la likelihood avant son implémentation.
+6. Reprendre la lecture d'Acerbi et al. (2014), afin de consolider la question de recherche et d'évaluer son originalité.
+
+### Question de recherche provisoire
+
+*Under which conditions does sensory noise misspecification bias inferred individual or group differences in perceptual priors in Bayesian speed perception models?*
+
+Cette formulation reste susceptible d'évoluer à l'issue de l'analyse de la littérature.
