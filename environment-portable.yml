@@ -1,0 +1,10 @@
+name: perceptual-priors
+channels:
+  - defaults
+dependencies:
+  - matplotlib
+  - scipy
+  - python=3.12
+  - numpy
+  - pytest
+  - pip
